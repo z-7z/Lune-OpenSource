@@ -9,10 +9,18 @@
  * Luau-only: the output uses Luau syntax and does not run on plain
  * Lua or LuaJIT (verified by execution).
  *
- * Levels map to the ForgeFuscator fortress configurations:
- *   minimum -> cipherRounds 10, quadrupleEncryption off
- *   normal  -> cipherRounds 11, quadrupleEncryption on
- *   maximum -> cipherRounds 16, quadrupleEncryption on
+ * Levels map to the ForgeFuscator fortress configurations, hardened
+ * further with the engine's anti-dumper / anti-hook / anti-logger /
+ * control-flow options (measured: each executes identically on Luau;
+ * randomVM was evaluated and rejected — it adds ~120 KB of shell,
+ * breaks closure-heavy scripts, and blows the internal size cap on
+ * large inputs):
+ *   minimum -> cipherRounds 10, quadrupleEncryption off, anti-dumper
+ *   normal  -> cipherRounds 11, quadrupleEncryption on, full anti-*
+ *   maximum -> cipherRounds 16, quadrupleEncryption on, full anti-*,
+ *              proto vault, more shards
+ * Every build gets a fresh random seed, so sealing the same script
+ * twice produces different output.
  *
  * The pinned tools (luau-compile + darklua, official releases,
  * sha256-verified against src/forgefuscator/toolchain.json) are
@@ -29,11 +37,31 @@ const LEVELS = ['minimum', 'normal', 'maximum'];
 const DIALECTS = ['luau'];
 const WATERMARK = '-- Lune Project Open Source https://github.com/z-7z/Lune-OpenSource';
 
-const LEVEL_CONFIGS = {
-  minimum: { protection: 'fortress', cipherRounds: 10, quadrupleEncryption: false },
-  normal: { protection: 'fortress', cipherRounds: 11, quadrupleEncryption: true },
-  maximum: { protection: 'fortress', cipherRounds: 16, quadrupleEncryption: true },
+const HARDENING = {
+  antiHook: true,
+  antiDumper: true,
+  antiLogger: true,
+  dumperGuard: true,
+  controlFlow: true,
+  controlFlowPartial: true,
+  coroutineIsolate: true,
 };
+
+const LEVEL_CONFIGS = {
+  minimum: {
+    protection: 'fortress', cipherRounds: 10, quadrupleEncryption: false,
+    antiDumper: true, controlFlow: true,
+  },
+  normal: {
+    protection: 'fortress', cipherRounds: 11, quadrupleEncryption: true,
+    ...HARDENING, shardCount: 16, shardDecoys: 8,
+  },
+  maximum: {
+    protection: 'fortress', cipherRounds: 16, quadrupleEncryption: true,
+    ...HARDENING, protoVault: true, shardCount: 32, shardDecoys: 16,
+  },
+};
+
 
 const FORGE_ROOT = path.join(__dirname, 'forgefuscator');
 const TOOLS_DIR = path.join(FORGE_ROOT, '.tools');
@@ -130,7 +158,11 @@ function obfuscate(source, options = {}) {
     throw new Error('ForgeFuscator tools are not installed yet. Try again in a moment.');
   }
   const { obfuscate: forgeObfuscate } = require('./forgefuscator');
-  const output = forgeObfuscate(source, { ...LEVEL_CONFIGS[level] });
+  const config = {
+    ...LEVEL_CONFIGS[level],
+    seed: 'lune-' + crypto.randomBytes(12).toString('hex'),
+  };
+  const output = forgeObfuscate(source, config);
   // Watermark is a plain comment and the only comment we add; deleting
   // the line leaves the sealed script untouched.
   return WATERMARK + '\n' + String(output).trimStart();

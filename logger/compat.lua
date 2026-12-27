@@ -158,4 +158,53 @@ install("time", rawget(_G, "time") or os.time)
 install("elapsedTime", rawget(_G, "elapsedTime") or os.clock)
 install("shared", rawget(_G, "shared") or {})
 
+-- Lune Logger additions: common Luau/Roblox library surface that the
+-- old base missed, so ordinary scripts record instead of dying on a
+-- nil field. Everything here is a safe fake or pure function.
+if math.clamp == nil then
+    math.clamp = function(x, lo, hi) return math.min(math.max(x, lo), hi) end
+end
+if math.sign == nil then
+    math.sign = function(x) return x > 0 and 1 or (x < 0 and -1 or 0) end
+end
+if math.round == nil then
+    math.round = function(x) return math.floor(x + 0.5) end
+end
+if string.split == nil then
+    string.split = function(str, sep)
+        sep = sep or ","
+        local out, pos = {}, 1
+        while true do
+            local i = string.find(str, sep, pos, true)
+            if not i then out[#out + 1] = string.sub(str, pos) break end
+            out[#out + 1] = string.sub(str, pos, i - 1)
+            pos = i + #sep
+        end
+        return out
+    end
+end
+if table.find == nil then
+    table.find = function(t, value)
+        for i, v in ipairs(t) do if v == value then return i end end
+        return nil
+    end
+end
+if table.clone == nil then
+    table.clone = function(t)
+        local out = {}
+        for k, v in pairs(t) do out[k] = v end
+        return out
+    end
+end
+if table.freeze == nil then table.freeze = function(t) return t end end
+if table.isfrozen == nil then table.isfrozen = function() return false end end
+if table.create == nil then
+    table.create = function(n, value)
+        local out = {}
+        for i = 1, n or 0 do out[i] = value end
+        return out
+    end
+end
+install("typeof", rawget(_G, "typeof"))
+
 return true

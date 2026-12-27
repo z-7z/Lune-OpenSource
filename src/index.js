@@ -154,7 +154,7 @@ async function handleLog({ source, name }) {
   const card = resultCard({
     title: 'Environment log',
     lines: [
-      'Recorded with the legacy Kolenv logger (old community version).',
+      'Recorded with Lune Logger (community edition).',
       `**Output:** ${(Buffer.byteLength(output, 'utf8') / 1024).toFixed(1)} KB`,
     ],
     fileName,
@@ -199,7 +199,7 @@ const commands = [
     .addStringOption(levelOption),
   new SlashCommandBuilder()
     .setName('log')
-    .setDescription('Record a script with the legacy environment logger')
+    .setDescription('Record a script with Lune Logger')
     .addAttachmentOption(fileOption)
     .addStringOption(codeOption),
 ];

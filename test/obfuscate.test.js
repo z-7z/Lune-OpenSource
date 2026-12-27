@@ -94,3 +94,11 @@ test('lua and luajit dialects are rejected clearly (Luau-only engine)', () => {
   assert.throws(() => obfuscate('print("hi")', { dialect: 'lua' }), /Luau-only/);
   assert.throws(() => obfuscate('print("hi")', { dialect: 'luajit' }), /Luau-only/);
 });
+
+test('every build is seeded differently', () => {
+  const a = obfuscate(SAMPLE, { level: 'normal' });
+  const b = obfuscate(SAMPLE, { level: 'normal' });
+  assert.notEqual(a, b);
+  assert.equal(runLuau(a).trim(), 'hello\t65');
+  assert.equal(runLuau(b).trim(), 'hello\t65');
+});

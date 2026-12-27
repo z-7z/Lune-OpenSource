@@ -1,6 +1,6 @@
 'use strict';
 
-// Runs the legacy Kolenv environment logger inside a wasmoon (Lua WASM)
+// Runs the Lune Logger (legacy Kolenv base, community edition) inside a wasmoon (Lua WASM)
 // engine in a worker thread. The target script only ever sees the WASM
 // virtual filesystem — no host files, no network. The parent enforces a
 // hard timeout and terminates this worker if it overruns.
@@ -9,9 +9,13 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { parentPort, workerData } = require('node:worker_threads');
 const { LuaFactory } = require('wasmoon');
+const { preprocessLuau } = require('./luau-preprocess');
+const { processLoggerOutput } = require('./logger-output');
 
 async function main() {
-  const source = workerData.source;
+  // Lower Luau-only syntax (compound assignment, types, interpolation,
+  // continue) so the plain Lua VM can record the script at all.
+  const source = preprocessLuau(workerData.source);
   const engine = await new LuaFactory().createEngine();
   const FS = engine.cmodule.module.FS;
 
@@ -47,7 +51,7 @@ async function main() {
     });
     return;
   }
-  parentPort.postMessage({ ok: true, output });
+  parentPort.postMessage({ ok: true, output: processLoggerOutput(output) });
 }
 
 main().catch((error) => {
