@@ -1,0 +1,18 @@
+{
+  "name": "lune-opensource",
+  "version": "1.0.0",
+  "description": "Open-source Discord bot that obfuscates Lua/Luau scripts",
+  "main": "src/index.js",
+  "scripts": {
+    "start": "node src/index.js",
+    "test": "node --test"
+  },
+  "license": "MIT",
+  "engines": {
+    "node": ">=18"
+  },
+  "dependencies": {
+    "discord.js": "^14.19.0",
+    "wasmoon": "^1.16.0"
+  }
+}
