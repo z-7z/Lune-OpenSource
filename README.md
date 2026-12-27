@@ -1,8 +1,9 @@
 # Lune-OpenSource 🌙
 
-A small, open-source Discord bot that obfuscates Lua, LuaJIT and Luau
-scripts, plus a legacy environment logger. Attach a file, pick a
-dialect and level, get a file back. That's it.
+A small, open-source Discord bot that obfuscates Luau scripts with
+**ForgeFuscator** — the old engine, now open — plus a legacy
+environment logger. Attach a file, pick a level, get a file back.
+That's it.
 
 Built for the community — free to use, free to contribute to.
 
@@ -11,35 +12,31 @@ Every obfuscated output starts with a one-line watermark comment
 It is only a comment: deleting it does not affect the script, and all
 other comments are stripped from the output.
 
-## Community edition — simplified on purpose
+## Engine: ForgeFuscator
 
-Lune-OpenSource's engine follows the same overall idea as the Zeox/Astral
-obfuscator (dialects + levels + encoded constants), but this is a
-**deliberately weakened, incomplete community version**, rewritten
-from scratch for this repo. It is **not** the full engine:
+The obfuscator is **ForgeFuscator v6.0-beta**, vendored under
+`src/forgefuscator/`. It compiles Luau to bytecode with the pinned
+official `luau-compile` (0.744) and seals it in its VM + anti-tamper
+shell (ForgeVM, ForgeCipher, ShardVault). This is the old engine,
+published as-is; it is not the current private Astral/Zeox engine.
 
-| Full engine (private) | Lune-OpenSource (this repo) |
-| --- | --- |
-| Bytecode compiled into a custom VM | No VM at all — token-level transform only |
-| Multi-layer container, packing, polymorphic shell | One small encoded constant pool |
-| Control-flow flattening | None |
-| Strong anti-tamper + anti-dump | One simple checksum (maximum level) |
-| Environment fingerprinting | None |
-| Seeded per-build polymorphism | Random names/keys only |
+- **minimum** — fortress preset, cipherRounds 10
+- **normal** — fortress preset, cipherRounds 11, quadruple encryption
+- **maximum** — fortress preset, cipherRounds 16, quadruple encryption
 
-What Lune-OpenSource actually does:
+**Luau only.** The output uses Luau syntax and does not run on plain
+Lua or LuaJIT; `/obf` rejects those dialects with a clear error.
+Expect roughly 170 KB of shell on a tiny script, and about 4x the
+input size on larger ones.
 
-- **minimum** — strip comments, rename locals
-- **normal** — + strings moved into an XOR-encoded constant pool,
-  number expressions
-- **maximum** — + longer names, per-string keys, a simple integrity
-  checksum, light dead code
+On first run the bot downloads the pinned tools (`luau-compile` +
+`darklua`, official releases, sha256-verified against
+`src/forgefuscator/toolchain.json`) into `src/forgefuscator/.tools/`.
+They are not committed to this repo. Linux x64, macOS and Windows
+are supported; on other hosts set `LUAU_COMPILE` and `DARKLUA`.
 
-> **Honest note:** this stops casual reading and copying. A determined
-> person can reverse it. Don't rely on it to hide secrets.
-
-New in this project (not in the private bot): a Components V2
-interface, dialect selection in chat, and the legacy logger below.
+> **Honest note:** obfuscation slows people down, it does not make
+> client-side secrets safe. Don't ship keys inside scripts.
 
 ## Commands
 
@@ -57,7 +54,7 @@ Prefix versions work too:
 with a `.lua` file attached, or paste code after the command
 (a ` ```lua ` code block works too).
 
-- **Dialects:** `luau` (Roblox), `lua` (5.1+), `luajit`
+- **Dialect:** `luau` (Roblox) only — ForgeFuscator is Luau-only
 - **Levels:** `minimum`, `normal`, `maximum`
 - 256 KB file limit, `.lua` / `.luau` / `.txt` only
 - The obfuscator never executes your code — it only transforms text
@@ -104,7 +101,8 @@ npm test
 
 ```
 src/index.js          Discord bot (Components V2, /obf + /log)
-src/obfuscate.js      Simplified obfuscator core (no dependencies)
+src/obfuscate.js      ForgeFuscator wrapper (levels, watermark, tool setup)
+src/forgefuscator/    ForgeFuscator engine (vendored, MIT)
 src/logger.js         Legacy logger runner (worker + timeout)
 src/logger-worker.js  WASM sandbox worker
 logger/Kolenv.lua     Legacy Kolenv environment logger (old version)
@@ -116,7 +114,8 @@ examples/             Sample script to try
 The obfuscator core is a plain function you can reuse anywhere:
 
 ```js
-const { obfuscate } = require('./src/obfuscate');
+const { obfuscate, ensureTools } = require('./src/obfuscate');
+await ensureTools(); // first run: downloads pinned luau-compile + darklua
 const output = obfuscate(sourceCode, { level: 'normal', dialect: 'luau' });
 ```
 

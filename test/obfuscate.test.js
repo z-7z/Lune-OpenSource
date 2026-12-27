@@ -2,7 +2,11 @@
 
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { obfuscate } = require('../src/obfuscate');
+const fs = require('node:fs');
+const os = require('node:os');
+const path = require('node:path');
+const { execFileSync } = require('node:child_process');
+const { obfuscate, ensureTools, WATERMARK } = require('../src/obfuscate');
 
 const SAMPLE = `
 local greeting = "hello"
@@ -16,66 +20,77 @@ end
 print(greeting, total)
 `;
 
-test('minimum renames locals and strips comments', () => {
-  const out = obfuscate('-- secret comment\n' + SAMPLE, { level: 'minimum', seed: 1 });
-  assert.ok(!out.includes('secret comment'));
-  assert.ok(!/\bgreeting\b/.test(out));
-  assert.ok(!/\btotal\b/.test(out));
-  assert.ok(out.includes('"hello"'));
+const LUAU_BIN = path.join(__dirname, '..', 'src', 'forgefuscator', '.tools',
+  process.platform === 'win32' ? 'luau.exe' : 'luau');
+
+function runLuau(code) {
+  const file = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'lune-test-')), 'out.luau');
+  fs.writeFileSync(file, code);
+  return execFileSync(LUAU_BIN, [file], { encoding: 'utf8', timeout: 30000 });
+}
+
+test.before(async () => {
+  await ensureTools();
+  // The test runner only needs luau to execute outputs; fetch it via the
+  // same pinned archive if setup did not provide it.
+  if (!fs.existsSync(LUAU_BIN)) {
+    const manifest = require('../src/forgefuscator/toolchain.json');
+    const assetName = process.platform === 'linux' ? 'luau-ubuntu.zip'
+      : process.platform === 'darwin' ? 'luau-macos.zip' : 'luau-windows.zip';
+    const asset = manifest.assets[assetName];
+    const data = Buffer.from(await (await fetch(asset.url)).arrayBuffer());
+    const crypto = require('node:crypto');
+    assert.equal(crypto.createHash('sha256').update(data).digest('hex'), asset.sha256);
+    const zip = path.join(os.tmpdir(), assetName);
+    fs.writeFileSync(zip, data);
+    execFileSync('unzip', ['-o', '-q', zip, '-d', path.dirname(LUAU_BIN)]);
+    fs.chmodSync(LUAU_BIN, 0o755);
+  }
 });
 
-test('normal encrypts strings', () => {
-  const out = obfuscate(SAMPLE, { level: 'normal', seed: 2 });
-  assert.ok(!out.includes('hello'));
-  assert.ok(out.includes('string.char'));
+test('all levels seal the script and hide the source', () => {
+  for (const level of ['minimum', 'normal', 'maximum']) {
+    const out = obfuscate('-- secret comment\n' + SAMPLE, { level });
+    assert.ok(!out.includes('secret comment'));
+    assert.ok(!out.includes('greeting'));
+    assert.ok(!out.includes('hello'));
+    assert.ok(out.length > 10000, level + ' output should be a sealed shell');
+  }
 });
 
-test('maximum adds dead code and longer names', () => {
-  const out = obfuscate(SAMPLE, { level: 'maximum', seed: 3 });
-  assert.ok(out.includes('if (1==2)'));
-  assert.ok(!out.includes('hello'));
+test('watermark is first line and removing it still runs', () => {
+  for (const level of ['minimum', 'normal', 'maximum']) {
+    const out = obfuscate(SAMPLE, { level });
+    const lines = out.split('\n');
+    assert.equal(lines[0], WATERMARK);
+    assert.equal(runLuau(out).trim(), 'hello\t65');
+    assert.equal(runLuau(lines.slice(1).join('\n')).trim(), 'hello\t65');
+  }
 });
 
-test('globals and fields are not renamed', () => {
-  const out = obfuscate('local t = { name = "x" }\nprint(t.name, game)', { level: 'minimum', seed: 4 });
-  assert.ok(out.includes('.name'));
-  assert.ok(out.includes('game'));
-  assert.ok(out.includes('name='));
-});
-
-test('local x = x reads the outer x', () => {
-  const out = obfuscate('local print = print\nprint("hi")', { level: 'minimum', seed: 5 });
-  // RHS stays the global `print`, the new local gets a fresh name.
-  assert.match(out, /local _[A-Za-z0-9_]+=print/);
+test('closures, tables and loops survive sealing', () => {
+  const src = `
+local function counter(start)
+  local n = start
+  return function(step) n = n + step return n end
+end
+local c = counter(10)
+local t = { a = 1, b = 2 }
+local s = 0
+for _, v in pairs(t) do s = s + v end
+print(c(5), c(7), s, "x--y")
+`;
+  for (const level of ['minimum', 'normal', 'maximum']) {
+    assert.equal(runLuau(obfuscate(src, { level })).trim(), '15\t22\t3\tx--y');
+  }
 });
 
 test('unknown level falls back to normal', () => {
-  const out = obfuscate('print("hi")', { level: 'nope', seed: 6 });
-  // normal encrypts strings; the only comment is the watermark
-  assert.ok(out.includes('string.char'));
-  assert.ok(!out.includes('level:'));
+  const out = obfuscate('print("hi")', { level: 'nope' });
+  assert.equal(runLuau(out).trim(), 'hi');
 });
 
-test('dialects produce dialect-specific decoders', () => {
-  const src = 'print("hi")';
-  assert.ok(obfuscate(src, { level: 'normal', dialect: 'luau', seed: 1 }).includes('bit32.bxor'));
-  assert.ok(obfuscate(src, { level: 'normal', dialect: 'luajit', seed: 1 }).includes('bit.bxor'));
-  const lua = obfuscate(src, { level: 'normal', dialect: 'lua', seed: 1 });
-  assert.ok(!lua.includes('bit32') && !lua.includes('bit.bxor'));
-});
-
-test('maximum includes the simplified integrity check', () => {
-  const out = obfuscate('print("hi")', { level: 'maximum', dialect: 'luau', seed: 1 });
-  assert.ok(out.includes('integrity check failed'));
-});
-
-test('watermark is first line and only comment', () => {
-  for (const level of ['minimum', 'normal', 'maximum']) {
-    const out = obfuscate('-- secret comment\nlocal s = "-- not a comment"\nprint(s)', { level, seed: 7 });
-    const lines = out.split('\n');
-    assert.equal(lines[0], '-- Lune Project Open Source https://github.com/z-7z/Lune-OpenSource');
-    assert.ok(!out.includes('secret comment'));
-    // removing the watermark line leaves runnable code (no dangling comment)
-    assert.ok(!lines.slice(1).join('\n').trimStart().startsWith('--'));
-  }
+test('lua and luajit dialects are rejected clearly (Luau-only engine)', () => {
+  assert.throws(() => obfuscate('print("hi")', { dialect: 'lua' }), /Luau-only/);
+  assert.throws(() => obfuscate('print("hi")', { dialect: 'luajit' }), /Luau-only/);
 });

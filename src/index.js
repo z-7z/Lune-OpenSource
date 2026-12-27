@@ -14,7 +14,7 @@ const {
   SlashCommandBuilder,
   TextDisplayBuilder,
 } = require('discord.js');
-const { obfuscate, LEVELS, DIALECTS } = require('./obfuscate');
+const { obfuscate, ensureTools, LEVELS } = require('./obfuscate');
 const { runLogger } = require('./logger');
 
 const MAX_FILE_BYTES = 256 * 1024; // 256 KB
@@ -34,8 +34,9 @@ function parseLevel(value) {
 }
 
 function parseDialect(value) {
-  const dialect = String(value || 'luau').toLowerCase();
-  return DIALECTS.includes(dialect) ? dialect : 'luau';
+  // ForgeFuscator is Luau-only; keep the requested value so the
+  // obfuscator can reject lua/luajit with a clear error.
+  return String(value || 'luau').toLowerCase();
 }
 
 // ------------------------------------------------------------ Components V2
@@ -76,7 +77,7 @@ function resultCard({ title, lines, fileName, preview }) {
   }
   container.addTextDisplayComponents(
     new TextDisplayBuilder().setContent(
-      '-# Lune-Bot community edition · simplified open-source engine',
+      '-# Lune-Bot · ForgeFuscator open-source engine',
     ),
   );
   return container;
@@ -129,6 +130,7 @@ function baseName(name) {
 }
 
 async function handleObfuscate({ source, name, level, dialect }) {
+  await ensureTools();
   const output = obfuscate(source, { level, dialect });
   const fileName = `${baseName(name)}.lune.lua`;
   const attachment = new AttachmentBuilder(Buffer.from(output, 'utf8'), { name: fileName });
@@ -174,11 +176,9 @@ const levelOption = (option) => option
 
 const dialectOption = (option) => option
   .setName('dialect')
-  .setDescription('Script dialect')
+  .setDescription('Script dialect (ForgeFuscator is Luau-only)')
   .addChoices(
     { name: 'Luau (Roblox)', value: 'luau' },
-    { name: 'Lua', value: 'lua' },
-    { name: 'LuaJIT', value: 'luajit' },
   );
 
 const fileOption = (option) => option
@@ -192,7 +192,7 @@ const codeOption = (option) => option
 const commands = [
   new SlashCommandBuilder()
     .setName('obf')
-    .setDescription('Obfuscate a Lua/LuaJIT/Luau script')
+    .setDescription('Obfuscate a Luau script with ForgeFuscator')
     .addAttachmentOption(fileOption)
     .addStringOption(codeOption)
     .addStringOption(dialectOption)
@@ -273,7 +273,7 @@ client.on(Events.MessageCreate, async (message) => {
       const word = rest.match(/^(lua|luajit|luau|minimum|normal|maximum)\b\s*/i);
       if (!word) break;
       const value = word[1].toLowerCase();
-      if (DIALECTS.includes(value)) dialect = value;
+      if (['lua', 'luajit', 'luau'].includes(value)) dialect = value;
       else level = value;
       rest = rest.slice(word[0].length).trim();
     }
@@ -309,4 +309,5 @@ client.on(Events.MessageCreate, async (message) => {
   }
 });
 
+ensureTools().catch((error) => console.error('ForgeFuscator tools setup failed:', error.message));
 client.login(token);

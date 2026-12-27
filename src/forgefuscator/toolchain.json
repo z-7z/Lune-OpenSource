@@ -1,0 +1,40 @@
+{
+  "luau": "0.744",
+  "darklua": "v0.19.0",
+  "fiu": "fa1983d39f11f2b650b871d7a2d4e3b4c3e4ef2b",
+  "runtimeSha256": "725ef089d437da7d4a7072dca102906757f6223ea4ce13aa622e2ece1c04fbf8",
+  "assets": {
+    "luau-macos.zip": {
+      "url": "https://github.com/luau-lang/luau/releases/download/0.744/luau-macos.zip",
+      "sha256": "ae34a55253bd7eb291723ffdf0143d59128a42b6e62f774ee6f6fbfbef8e5a06"
+    },
+    "luau-ubuntu.zip": {
+      "url": "https://github.com/luau-lang/luau/releases/download/0.744/luau-ubuntu.zip",
+      "sha256": "6506f0852c623aaffcb28494aac16c26dc04a269ea0e16cc0aafc8c8ac79f3ec"
+    },
+    "luau-windows.zip": {
+      "url": "https://github.com/luau-lang/luau/releases/download/0.744/luau-windows.zip",
+      "sha256": "fde3e22c557aac6afe20a34e8050b7d8c290fa42638c04274a307ed5d0ef0db8"
+    },
+    "darklua-linux-aarch64.zip": {
+      "url": "https://github.com/seaofvoices/darklua/releases/download/v0.19.0/darklua-linux-aarch64.zip",
+      "sha256": "b308a5724b4781e89fbac42bd5906342d9ea0374961d64b8b5f0681bba2cdcac"
+    },
+    "darklua-linux-x86_64.zip": {
+      "url": "https://github.com/seaofvoices/darklua/releases/download/v0.19.0/darklua-linux-x86_64.zip",
+      "sha256": "353b7a7772cec97994fd991fb3c143b39654ff154bd6dabfd7abf9fbe9ab7ea8"
+    },
+    "darklua-macos-aarch64.zip": {
+      "url": "https://github.com/seaofvoices/darklua/releases/download/v0.19.0/darklua-macos-aarch64.zip",
+      "sha256": "b97be3d771dd82c11134af96fb8ed48f4163740eacc1f32eeda735074f51e59b"
+    },
+    "darklua-macos-x86_64.zip": {
+      "url": "https://github.com/seaofvoices/darklua/releases/download/v0.19.0/darklua-macos-x86_64.zip",
+      "sha256": "bb364f898e83e8204d56b6d6d9e6edd8c391300dd4a82cd06e4d36d1f0a66b1a"
+    },
+    "darklua-windows-x86_64.zip": {
+      "url": "https://github.com/seaofvoices/darklua/releases/download/v0.19.0/darklua-windows-x86_64.zip",
+      "sha256": "e099313a768a0628bce861123dff6959f0c7dc49b5c353d9523a144c1fa2124e"
+    }
+  }
+}

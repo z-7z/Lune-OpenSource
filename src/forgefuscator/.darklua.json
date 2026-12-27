@@ -1,0 +1,1 @@
+{"generator":{"name":"dense","column_span":1000000000},"rules":[{"rule":"rename_variables","include_functions":true,"globals":["$default","$roblox"]},"remove_comments","remove_spaces"]}
