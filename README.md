@@ -6,6 +6,11 @@ dialect and level, get a file back. That's it.
 
 Built for the community — free to use, free to contribute to.
 
+Every obfuscated output starts with a one-line watermark comment
+(`-- Lune Project Open Source https://github.com/z-7z/Lune-OpenSource`).
+It is only a comment: deleting it does not affect the script, and all
+other comments are stripped from the output.
+
 ## Community edition — simplified on purpose
 
 Lune-OpenSource's engine follows the same overall idea as the Zeox/Astral

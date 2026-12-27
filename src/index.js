@@ -40,7 +40,15 @@ function parseDialect(value) {
 
 // ------------------------------------------------------------ Components V2
 
-function resultCard({ title, lines, fileName }) {
+function previewLines(output) {
+  const lines = String(output).split('\n').slice(0, 5).map((line) => {
+    const clean = line.replace(/`/g, "'").trimEnd();
+    return clean.length > 120 ? `${clean.slice(0, 117)}...` : clean;
+  });
+  return lines.join('\n');
+}
+
+function resultCard({ title, lines, fileName, preview }) {
   const container = new ContainerBuilder()
     .setAccentColor(ACCENT)
     .addTextDisplayComponents(
@@ -56,12 +64,21 @@ function resultCard({ title, lines, fileName }) {
     );
   }
   container
-    .addSeparatorComponents(new SeparatorBuilder())
-    .addTextDisplayComponents(
-      new TextDisplayBuilder().setContent(
-        '-# Lune-Bot community edition · simplified open-source engine',
-      ),
-    );
+    .addSeparatorComponents(new SeparatorBuilder());
+  if (preview) {
+    container
+      .addTextDisplayComponents(
+        new TextDisplayBuilder().setContent(
+          `**Preview (first 5 lines):**\n\`\`\`lua\n${preview}\n\`\`\``,
+        ),
+      )
+      .addSeparatorComponents(new SeparatorBuilder());
+  }
+  container.addTextDisplayComponents(
+    new TextDisplayBuilder().setContent(
+      '-# Lune-Bot community edition · simplified open-source engine',
+    ),
+  );
   return container;
 }
 
@@ -123,6 +140,7 @@ async function handleObfuscate({ source, name, level, dialect }) {
       `**Size:** ${(Buffer.byteLength(source, 'utf8') / 1024).toFixed(1)} KB → ${(Buffer.byteLength(output, 'utf8') / 1024).toFixed(1)} KB`,
     ],
     fileName,
+    preview: previewLines(output),
   });
   return v2Payload(card, attachment);
 }
@@ -138,6 +156,7 @@ async function handleLog({ source, name }) {
       `**Output:** ${(Buffer.byteLength(output, 'utf8') / 1024).toFixed(1)} KB`,
     ],
     fileName,
+    preview: previewLines(output),
   });
   return v2Payload(card, attachment);
 }

@@ -51,7 +51,9 @@ test('local x = x reads the outer x', () => {
 
 test('unknown level falls back to normal', () => {
   const out = obfuscate('print("hi")', { level: 'nope', seed: 6 });
-  assert.ok(out.includes('level: normal'));
+  // normal encrypts strings; the only comment is the watermark
+  assert.ok(out.includes('string.char'));
+  assert.ok(!out.includes('level:'));
 });
 
 test('dialects produce dialect-specific decoders', () => {
@@ -65,4 +67,15 @@ test('dialects produce dialect-specific decoders', () => {
 test('maximum includes the simplified integrity check', () => {
   const out = obfuscate('print("hi")', { level: 'maximum', dialect: 'luau', seed: 1 });
   assert.ok(out.includes('integrity check failed'));
+});
+
+test('watermark is first line and only comment', () => {
+  for (const level of ['minimum', 'normal', 'maximum']) {
+    const out = obfuscate('-- secret comment\nlocal s = "-- not a comment"\nprint(s)', { level, seed: 7 });
+    const lines = out.split('\n');
+    assert.equal(lines[0], '-- Lune Project Open Source https://github.com/z-7z/Lune-OpenSource');
+    assert.ok(!out.includes('secret comment'));
+    // removing the watermark line leaves runnable code (no dangling comment)
+    assert.ok(!lines.slice(1).join('\n').trimStart().startsWith('--'));
+  }
 });

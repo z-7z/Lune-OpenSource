@@ -506,7 +506,9 @@ function obfuscate(source, options = {}) {
 
   const body = joinTokens(out);
 
-  let header = `-- Lune-Bot community edition | dialect: ${dialect} | level: ${level}\n`;
+  // Watermark: a plain comment only. Deleting it does not affect the script.
+  // All other comments are stripped by the tokenizer, so this is the only one.
+  let header = '-- Lune Project Open Source https://github.com/z-7z/Lune-OpenSource\n';
   if (level !== 'minimum' && poolEntries.length) {
     // Simplified integrity check (maximum only): one checksum per pool
     // entry. This is intentionally weak — it only catches casual edits.
